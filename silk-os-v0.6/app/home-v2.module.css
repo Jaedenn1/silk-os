@@ -3,7 +3,7 @@
 :global(.home-v2-active .topbar){display:none}
 :global(.home-v2-active .silk-workspace){grid-template-rows:minmax(0,1fr);height:100dvh}
 :global(.home-v2-active .workspace-scroll){padding:0;overflow:auto;scrollbar-width:thin;scrollbar-color:rgba(129,163,255,.3) transparent}
-:global(.home-v2-active .workspace-scroll>.page-grid){display:none}
+:global(.workspace-scroll:has(> [data-home-v2-portal])>.page-grid){display:none}
 :global(.home-v2-active .mobile-tabs){display:none!important}
 :global(.home-v2-active .silk-sidebar){position:fixed;left:0;top:0;bottom:0;width:238px;z-index:80;transform:translateX(-105%);transition:transform .3s cubic-bezier(.22,1,.36,1);box-shadow:28px 0 80px rgba(0,0,0,.45)}
 :global(.home-v2-active.home-nav-open .silk-sidebar){transform:translateX(0)}

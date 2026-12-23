@@ -196,3 +196,45 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 /* Preserve semantic color discipline. */
 .connected-chip,.online-chip{color:#8fe0b5;border-color:rgba(143,224,181,.15);background:rgba(143,224,181,.035)}
 .field-error{color:#f2a0aa}
+
+/* PR #1 reliability & readability port (Dec 23, 2026): reserve the Core
+   rail for chat, restore comfortable reading sizes, keep the side nav
+   from overflowing horizontally. Adapted to production: the panel
+   background override from the PR is NOT ported (production panels use
+   the dimensional gradient on purpose), and the rail-column rule is
+   scoped to the widths where the 3-column shell actually exists. */
+:root { --muted: #b3afbf; --muted2: #a09bad; --line: rgba(188,181,218,.16); }
+.silk-sidebar .side-nav { min-height:0; overflow-x:hidden; overflow-y:auto; padding-inline:0 3px; scrollbar-width:thin; }
+.silk-sidebar .side-nav button { font-size:14px; color:#b4afc1; transform:none; }
+.silk-sidebar .side-nav button.active { color:#e0d8ff; background:linear-gradient(90deg,rgba(137,119,235,.22),rgba(137,119,235,.075)); }
+.silk-sidebar .side-nav button:hover { transform:none; }
+.brand-block span,.sidebar-foot { color:#a09bad; }
+.topbar-title h1 { font-size:23px; }
+.eyebrow { font-size:10px; letter-spacing:.13em; }
+.panel-head h2,.memory-toolbar h2 { font-size:19px; }
+.panel-copy,.memory-row p,.integration-card p,.connection-hero p,.project-card p,.rule,.future-hero p { color:#b3afbf; font-size:13px; line-height:1.65; }
+.project-card h3,.integration-card h3,.connection-hero h3,.activity-feed strong,.empty-state strong,.future-hero h3,.device-map strong { font-size:14px; }
+.project-tasks span,.model-stack small,.model-stack span,.usage-lines small,.memory-row header small,.activity-feed span,.activity-feed time,.empty-state span,.device-map span,.agent-blueprints span,.integration-card small { font-size:12px; color:#a09bad; }
+.project-card header,.memory-row header span,.agent-blueprints em,.agent-blueprints strong { font-size:11px; }
+.field-label,.modal-panel label,.login-panel label { font-size:13px; color:#b3afbf; }
+.inline-add input,.graph-search input,.field-label input,.field-label select,.modal-panel input,.modal-panel textarea,.modal-panel select,.login-panel input,.section-picker select { font-size:14px; min-height:42px; }
+.quiet-button,.primary-button,.text-button,.graph-search button,.segmented button { font-size:13px; }
+.row-actions button { width:38px; height:38px; }
+.message-bubble,.composer-input { font-size:14px; line-height:1.6; }
+.message-bubble { color:#e1ddeb; }
+.composer-input::placeholder { color:#a09bad; }
+.composer-footer>small,.typing-line,.voice-capture span { color:#a09bad; font-size:11px; }
+.voice-capture button { font-size:12px; }
+.panel,.project-card,.memory-row,.integration-card { min-width:0; }
+.workspace-unavailable { max-width:640px; margin:40px auto; padding:28px; background:#15151e; border:1px solid rgba(255,184,106,.24); border-radius:18px; }
+.workspace-unavailable>svg { color:#ffb86a; }
+.workspace-unavailable h2 { font-size:24px; margin:12px 0; }
+.workspace-unavailable p { color:#c0bccd; line-height:1.6; margin-bottom:24px; }
+.unavailable-actions { display:flex; gap:10px; flex-wrap:wrap; }
+.unavailable-actions a { text-decoration:none; }
+@media (min-width:1181px) {
+  .silk-shell:not(.home-v2-active)[data-view]:not([data-view="chat"]) { grid-template-columns:230px minmax(0,1fr); }
+  .silk-shell[data-view="chat"] .chat-intro>.silk-webgl-core { display:none; }
+  .silk-shell[data-view="chat"] .chat-intro { justify-content:flex-start; padding:16px 0; min-height:92px; }
+}
+@media (max-width:760px) { .topbar-title h1 {font-size:19px} .workspace-unavailable {margin:20px auto;padding:20px;} .unavailable-actions {flex-direction:column;align-items:stretch;} }

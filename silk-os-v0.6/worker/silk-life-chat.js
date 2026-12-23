@@ -107,7 +107,9 @@ async function recommendStudy(db) {
   return lifePayload("I don’t have enough Study history yet to identify a weak topic. Start a study block or log a session and I’ll build the recommendation from real results.", "study_recommended");
 }
 
-async function startStudyBlock(message, db) {
+// Exported for the command registry (worker/silk-commands.js), which routes
+// registry commands through these same Life Control actions.
+export async function startStudyBlock(message, db) {
   const explicitDuration = extractDurationMinutes(message, 0);
   const profile = explicitDuration ? null : await buildAdaptiveTimeProfile(db);
   const duration = explicitDuration || Number(profile?.study?.recommended_minutes || 45);
@@ -217,7 +219,9 @@ async function startWorkout(message, db) {
   });
 }
 
-async function finishWorkout(message, db) {
+// Exported for the command registry (worker/silk-commands.js), which routes
+// registry commands through these same Life Control actions.
+export async function finishWorkout(message, db) {
   const active = await db.prepare(`SELECT id, name, started_at FROM workout_sessions WHERE ended_at IS NULL ORDER BY started_at DESC, id DESC LIMIT 1`).first().catch(() => null);
   if (!active) return lifePayload("You don’t have an active workout to finish.", "workout_no_active");
   const now = Math.floor(Date.now() / 1000);

@@ -130,7 +130,7 @@ function relativeTime(epoch?: number | null) {
 
 function clock(epoch?: number | null) {
   if (!epoch) return "";
-  return new Date(epoch * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return new Date(epoch * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: "America/Toronto" });
 }
 
 function duration(minutes?: number) {
@@ -181,13 +181,13 @@ export default function HomeV2Bridge() {
     const workspace = document.querySelector<HTMLElement>(".workspace-scroll");
     const title = document.querySelector<HTMLElement>(".topbar-title h1")?.textContent?.trim();
     setTarget(workspace);
-    setActive(Boolean(workspace && title === "Overview"));
+    setActive(Boolean(workspace && title === "Overview" && workspace.closest(".silk-shell")?.getAttribute("data-workspace-state") !== "unavailable"));
   }, []);
 
   useEffect(() => {
     const initial = window.setTimeout(syncShell, 0);
     const observer = new MutationObserver(syncShell);
-    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["data-workspace-state"] });
     return () => {
       window.clearTimeout(initial);
       observer.disconnect();
@@ -419,7 +419,7 @@ export default function HomeV2Bridge() {
   const weakest = String(data?.study.weakest_topics?.[0]?.topic || "Caught up");
   const remainingCalendarToday = todayCalendarEvents.filter((event) => event.end_at >= Date.now() / 1000).length;
   const todayCount = todo.length + remainingCalendarToday;
-  const dateLabel = new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
+  const dateLabel = new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", timeZone: "America/Toronto" });
   const weather = data?.weather.status === "ready" && data.weather.temperature !== undefined
     ? `${Math.round(Number(data.weather.temperature))}${data.weather.unit || "°"} · ${data.weather.condition || "Weather"}`
     : null;

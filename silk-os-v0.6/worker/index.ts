@@ -1,7 +1,8 @@
 /** Cloudflare Worker entry point for the vinext-starter template. */
 import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES } from "vinext/server/image-optimization";
 import handler from "vinext/server/app-router-entry";
-import silkCore from "./silk-core.js";
+import silkCore, { getMorningBrief } from "./silk-core.js";
+import { tryHandleSilkCommands } from "./silk-commands.js";
 import { handleSilkCalendar, calendarErrorResponse } from "./silk-calendar.js";
 import { tryHandleSilkCalendarChat } from "./silk-calendar-chat.js";
 import { tryHandleSilkLifeChat } from "./silk-life-chat.js";
@@ -10,19 +11,24 @@ import { handleSilkCompletions, completionErrorResponse } from "./silk-completio
 import { handleSilkTimeEngine, timeEngineErrorResponse } from "./silk-time-engine.js";
 import { handleSilkProactive, proactiveErrorResponse } from "./silk-proactive.js";
 import { handleSilkLocations, locationErrorResponse } from "./silk-locations.js";
+import { handleSilkNotes, noteCaptureErrorResponse } from "./silk-notes.js";
+import { handleSilkHealth, healthErrorResponse, healthImportKeyAuthorizes } from "./silk-health.js";
 import { classifyAutomaticChatTier, routeAutomaticModelEnv } from "./model-routing.js";
+import { llmDisabled, llmDisabledChatPayload, llmDisabledStreamResponse, LLM_DISABLED_MESSAGE } from "./silk-llm-gate.js";
 
 interface Env {
   ASSETS: Fetcher;
   DB: D1Database;
   AI?: { run(model: string, input: Record<string, unknown>): Promise<unknown> };
   APP_PASSWORD?: string;
+  SILK_IMPORT_KEY?: string;
   OPENAI_API_KEY?: string;
   OPENAI_ROUTER_MODEL?: string;
   OPENAI_ROUTINE_MODEL?: string;
   OPENAI_COMPLEX_MODEL?: string;
   OPENAI_SPEND_LIMIT_USD?: string;
   PRIMARY_AI_PROVIDER?: string;
+  SILK_LLM_DISABLED?: string;
   TAVILY_API_KEY?: string;
   MAPS_GEOCODER_URL?: string;
   MAPS_ROUTER_URL?: string;
@@ -73,6 +79,36 @@ const worker = {
         } catch (error) {
           console.error("SILK Calendar chat route failed", error);
         }
+        try {
+          const commandChat = await tryHandleSilkCommands(request, env, {
+            morningBrief: () => getMorningBrief(env),
+          });
+          if (commandChat) return withSecurityHeaders(commandChat);
+        } catch (error) {
+          console.error("SILK Command registry chat route failed", error);
+        }
+        // AI kill switch (Milestone 1, DR-003): the deterministic routers
+        // above keep working with the AI off; anything they did not handle
+        // would need the LLM, so it is refused here with a plain-language
+        // notice instead of reaching the model.
+        if (llmDisabled(env)) {
+          return withSecurityHeaders(
+            url.pathname === "/api/chat/stream"
+              ? llmDisabledStreamResponse()
+              : new Response(JSON.stringify(llmDisabledChatPayload()), {
+                  headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+                }),
+          );
+        }
+      }
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/study/parse" && llmDisabled(env)) {
+      if (await ownerSessionIsAuthenticated(request, env, ctx)) {
+        return withSecurityHeaders(new Response(JSON.stringify({ error: LLM_DISABLED_MESSAGE }), {
+          status: 503,
+          headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+        }));
       }
     }
 
@@ -143,6 +179,39 @@ const worker = {
         return withSecurityHeaders(await handleSilkLocations(request, env));
       } catch (error) {
         return withSecurityHeaders(locationErrorResponse(error));
+      }
+    }
+
+    if (url.pathname.startsWith("/api/note-capture/")) {
+      if (!(await ownerSessionIsAuthenticated(request, env, ctx))) {
+        return withSecurityHeaders(new Response(JSON.stringify({ error: "Unlock SILK before using Note Capture." }), {
+          status: 401,
+          headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+        }));
+      }
+      try {
+        return withSecurityHeaders(await handleSilkNotes(request, env));
+      } catch (error) {
+        return withSecurityHeaders(noteCaptureErrorResponse(error));
+      }
+    }
+
+    if (url.pathname.startsWith("/api/health/")) {
+      // Owner session, or the scoped import key (Dec 21, 2026): the
+      // key authorizes only POST /api/health/import and
+      // GET /api/health/summary — healthImportKeyAuthorizes enforces
+      // that scope — and opens nothing else in SILK.
+      const sessionOk = await ownerSessionIsAuthenticated(request, env, ctx);
+      if (!sessionOk && !(await healthImportKeyAuthorizes(request, env))) {
+        return withSecurityHeaders(new Response(JSON.stringify({ error: "Unlock SILK before using Apple Health data." }), {
+          status: 401,
+          headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+        }));
+      }
+      try {
+        return withSecurityHeaders(await handleSilkHealth(request, env));
+      } catch (error) {
+        return withSecurityHeaders(healthErrorResponse(error));
       }
     }
 
@@ -322,7 +391,7 @@ function withSecurityHeaders(response: Response): Response {
     headers.set("Cache-Control", "no-store");
     headers.set(
       "Content-Security-Policy",
-      "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+      "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
     );
   }
   return new Response(response.body, {

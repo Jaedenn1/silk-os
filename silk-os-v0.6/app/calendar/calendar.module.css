@@ -103,7 +103,7 @@
   max-width: 1500px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
 }
 
@@ -121,9 +121,10 @@
 }
 
 .side {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
+  align-items: start;
 }
 
 .sideCard { padding: 17px; }
@@ -168,7 +169,7 @@
 
 .calendarHost { min-height: 690px; }
 
-.calendarHost :global(.fc) {
+.calendarHost:global(.fc) {
   --fc-border-color: rgba(114, 231, 255, .09);
   --fc-page-bg-color: transparent;
   --fc-neutral-bg-color: rgba(255,255,255,.025);
@@ -186,19 +187,29 @@
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
 }
 
-.calendarHost :global(.fc .fc-toolbar-title) { font-size: 19px; letter-spacing: -.02em; }
-.calendarHost :global(.fc .fc-button) { border-radius: 8px; box-shadow: none; font-weight: 700; font-size: 12px; }
-.calendarHost :global(.fc .fc-col-header-cell-cushion),
-.calendarHost :global(.fc .fc-daygrid-day-number) { color: #aec7d0; text-decoration: none; }
-.calendarHost :global(.fc .fc-timegrid-slot-label-cushion) { color: #607e8a; font-size: 11px; }
-.calendarHost :global(.fc .fc-event) { border-radius: 6px; padding: 1px 3px; cursor: pointer; }
-.calendarHost :global(.fc .silk-event-work) { background: #17495b; border-color: rgba(114, 231, 255, .38); }
-.calendarHost :global(.fc .silk-event-school),
-.calendarHost :global(.fc .silk-event-study) { background: #3a2f57; border-color: rgba(196, 166, 255, .38); }
-.calendarHost :global(.fc .silk-event-workout) { background: #174a3a; border-color: rgba(125, 255, 204, .38); }
-.calendarHost :global(.fc .silk-event-appointment) { background: #5a3b24; border-color: rgba(255, 184, 108, .42); }
-.calendarHost :global(.fc .silk-event-personal),
-.calendarHost :global(.fc .silk-event-other) { background: #442c3c; border-color: rgba(255, 127, 158, .34); }
+.calendarHost:global(.fc) :global(.fc-toolbar-title) { font-size: 19px; letter-spacing: -.02em; }
+.calendarHost:global(.fc) :global(.fc-button) { border-radius: 8px; box-shadow: none; font-weight: 700; font-size: 12px; }
+.calendarHost:global(.fc) :global(.fc-col-header-cell-cushion),
+.calendarHost:global(.fc) :global(.fc-daygrid-day-number) { color: #aec7d0; text-decoration: none; }
+.calendarHost:global(.fc) :global(.fc-timegrid-slot-label-cushion) { color: #607e8a; font-size: 11px; }
+.calendarHost:global(.fc) :global(.fc-event) { border-radius: 6px; padding: 1px 3px; cursor: pointer; }
+.calendarHost:global(.fc) :global(.silk-event-work) { background: #17495b; border-color: rgba(114, 231, 255, .38); }
+.calendarHost:global(.fc) :global(.silk-event-school),
+.calendarHost:global(.fc) :global(.silk-event-study) { background: #3a2f57; border-color: rgba(196, 166, 255, .38); }
+.calendarHost:global(.fc) :global(.silk-event-workout) { background: #174a3a; border-color: rgba(125, 255, 204, .38); }
+.calendarHost:global(.fc) :global(.silk-event-appointment) { background: #5a3b24; border-color: rgba(255, 184, 108, .42); }
+.calendarHost:global(.fc) :global(.silk-event-personal),
+.calendarHost:global(.fc) :global(.silk-event-other) { background: #442c3c; border-color: rgba(255, 127, 158, .34); }
+/* DR-009 round 7: games (a second class beside silk-event-other,
+   computed in game-tier.js) — plain games neutral grey, special
+   games (CFP, or a bowl with a ranked team) gold. These rules come
+   after the category rules so the game tier wins on game events. */
+.calendarHost:global(.fc) :global(.silk-event-game) { background: #404047; border-color: rgba(235, 235, 240, .3); }
+.calendarHost:global(.fc) :global(.silk-event-game-special) { background: #71601d; border-color: rgba(255, 206, 84, .55); color: #ffeaa9; }
+/* FullCalendar paints event text on the .fc-event-main child
+   (color: var(--fc-event-text-color)), so the gold text tint has
+   to be declared there or it never reaches the title. */
+.calendarHost:global(.fc) :global(.silk-event-game-special) :global(.fc-event-main) { color: #ffeaa9; }
 
 .loading {
   min-height: 690px;
@@ -310,10 +321,10 @@
   .actions .secondary { display: none; }
   .calendarCard { padding: 9px; border-radius: 14px; }
   .calendarHost { min-height: 590px; }
-  .calendarHost :global(.fc .fc-toolbar) { align-items: flex-start; gap: 8px; }
-  .calendarHost :global(.fc .fc-toolbar.fc-header-toolbar) { flex-wrap: wrap; }
-  .calendarHost :global(.fc .fc-toolbar-title) { font-size: 16px; }
-  .calendarHost :global(.fc .fc-button) { padding: .45em .55em; font-size: 10px; }
+  .calendarHost:global(.fc) :global(.fc-toolbar) { align-items: flex-start; gap: 8px; }
+  .calendarHost:global(.fc) :global(.fc-toolbar.fc-header-toolbar) { flex-wrap: wrap; }
+  .calendarHost:global(.fc) :global(.fc-toolbar-title) { font-size: 16px; }
+  .calendarHost:global(.fc) :global(.fc-button) { padding: .45em .55em; font-size: 10px; }
   .side { grid-template-columns: 1fr; }
   .formGrid { grid-template-columns: 1fr; }
   .fieldWide, .checkRow { grid-column: auto; }
@@ -371,7 +382,7 @@
 .legend span:nth-child(4) i { background: #ffb86a; }
 .legend span:nth-child(5) i { background: #d68aa8; }
 
-.calendarHost :global(.fc) {
+.calendarHost:global(.fc) {
   --fc-border-color: rgba(188,181,218,.075);
   --fc-page-bg-color: transparent;
   --fc-neutral-bg-color: rgba(255,255,255,.018);
@@ -387,16 +398,21 @@
   --fc-button-active-bg-color: #353166;
   --fc-button-active-border-color: rgba(165,143,255,.3);
 }
-.calendarHost :global(.fc .fc-col-header-cell-cushion),
-.calendarHost :global(.fc .fc-daygrid-day-number) { color: #b7b3c0; }
-.calendarHost :global(.fc .fc-timegrid-slot-label-cushion) { color: #686472; }
-.calendarHost :global(.fc .silk-event-work) { background: #303a69; border-color: rgba(117,140,255,.36); }
-.calendarHost :global(.fc .silk-event-school),
-.calendarHost :global(.fc .silk-event-study) { background: #40345f; border-color: rgba(165,143,255,.38); }
-.calendarHost :global(.fc .silk-event-workout) { background: #25483b; border-color: rgba(143,224,181,.32); }
-.calendarHost :global(.fc .silk-event-appointment) { background: #57402b; border-color: rgba(255,184,106,.37); }
-.calendarHost :global(.fc .silk-event-personal),
-.calendarHost :global(.fc .silk-event-other) { background: #473342; border-color: rgba(214,138,168,.3); }
+.calendarHost:global(.fc) :global(.fc-col-header-cell-cushion),
+.calendarHost:global(.fc) :global(.fc-daygrid-day-number) { color: #b7b3c0; }
+.calendarHost:global(.fc) :global(.fc-timegrid-slot-label-cushion) { color: #686472; }
+.calendarHost:global(.fc) :global(.silk-event-work) { background: #303a69; border-color: rgba(117,140,255,.36); }
+.calendarHost:global(.fc) :global(.silk-event-school),
+.calendarHost:global(.fc) :global(.silk-event-study) { background: #40345f; border-color: rgba(165,143,255,.38); }
+.calendarHost:global(.fc) :global(.silk-event-workout) { background: #25483b; border-color: rgba(143,224,181,.32); }
+.calendarHost:global(.fc) :global(.silk-event-appointment) { background: #57402b; border-color: rgba(255,184,106,.37); }
+.calendarHost:global(.fc) :global(.silk-event-personal),
+.calendarHost:global(.fc) :global(.silk-event-other) { background: #473342; border-color: rgba(214,138,168,.3); }
+/* DR-009 round 7: game tiers — see game-tier.js. Grey for plain
+   games, gold for special games (CFP / ranked bowl). */
+.calendarHost:global(.fc) :global(.silk-event-game) { background: #404047; border-color: rgba(235, 235, 240, .3); }
+.calendarHost:global(.fc) :global(.silk-event-game-special) { background: #71601d; border-color: rgba(255, 206, 84, .55); color: #ffeaa9; }
+.calendarHost:global(.fc) :global(.silk-event-game-special) :global(.fc-event-main) { color: #ffeaa9; }
 .loading { color: #817d8c; }
 .modalBackdrop { background: rgba(2,3,6,.80); }
 .modal {
@@ -423,3 +439,250 @@
   color: #92d7b2;
   background: rgba(143,224,181,.03);
 }
+
+/* DR-009: explicit FullCalendar dark layer.
+   FullCalendar 6 ships light defaults (--fc-page-bg-color:#fff on :root,
+   #ddd borders, navy buttons) and paints through its own injected rules.
+   The variable overrides earlier in this file only hold while inheritance
+   cooperates, so this layer also sets the variables on the host element
+   itself and paints the key elements directly in SILK's palette with
+   selectors that outrank the library stylesheet. */
+.calendarHost,
+.calendarHost:global(.fc) {
+  --fc-border-color: rgba(188,181,218,.13);
+  --fc-page-bg-color: transparent;
+  --fc-neutral-bg-color: rgba(255,255,255,.018);
+  --fc-neutral-text-color: #8d8997;
+  --fc-today-bg-color: rgba(137,119,235,.055);
+  --fc-event-bg-color: #33386b;
+  --fc-event-border-color: rgba(165,143,255,.28);
+  --fc-event-text-color: #f1eef8;
+  --fc-button-text-color: #e9e5f7;
+  --fc-button-bg-color: #171721;
+  --fc-button-border-color: rgba(188,181,218,.12);
+  --fc-button-hover-bg-color: #21202e;
+  --fc-button-hover-border-color: rgba(181,166,243,.21);
+  --fc-button-active-bg-color: #353166;
+  --fc-button-active-border-color: rgba(165,143,255,.3);
+  --fc-non-business-color: rgba(255,255,255,.012);
+  --fc-highlight-color: rgba(137,119,235,.12);
+  --fc-more-link-bg-color: rgba(165,143,255,.14);
+  color: #f5f3fb;
+}
+.calendarHost:global(.fc) :global(.fc-toolbar-title) { color: #f5f3fb; }
+.calendarHost:global(.fc) :global(.fc-col-header-cell) { background: rgba(255,255,255,.02); }
+.calendarHost:global(.fc) :global(.fc-col-header-cell-cushion) { color: #cfc9e8; }
+.calendarHost:global(.fc) :global(.fc-list-day-cushion) { background: #15141f; }
+.calendarHost:global(.fc) :global(.fc-list-day-text),
+.calendarHost:global(.fc) :global(.fc-list-day-side-text) { color: #f5f3fb; }
+.calendarHost:global(.fc) :global(.fc-list-sticky .fc-list-day > *) { background: #15141f; }
+.calendarHost:global(.fc) :global(.fc-list-event td) { border-color: rgba(188,181,218,.08); }
+/* DR-009 round 7: in List view the event's colour signal is the
+   dot; games get a grey dot, special games a gold one. */
+.calendarHost:global(.fc) :global(.fc-list-event.silk-event-game) :global(.fc-list-event-dot) { border-color: #a7a7ae; }
+.calendarHost:global(.fc) :global(.fc-list-event.silk-event-game-special) :global(.fc-list-event-dot) { border-color: #f2c14e; }
+.calendarHost:global(.fc) :global(.fc-list-event:hover td) { background: rgba(255,255,255,.03); }
+.calendarHost:global(.fc) :global(.fc-list-empty-cushion) { color: #8d8997; }
+.calendarHost:global(.fc) :global(.fc-daygrid-day-number) { color: #d9d4ea; }
+.calendarHost:global(.fc) :global(.fc-day-other .fc-daygrid-day-number) { color: #6d6879; }
+.calendarHost:global(.fc) :global(.fc-timegrid-slot-label-cushion),
+.calendarHost:global(.fc) :global(.fc-timegrid-axis-cushion) { color: #8d8997; }
+.calendarHost:global(.fc-theme-standard) :global(.fc-scrollgrid),
+.calendarHost:global(.fc-theme-standard) :global(td),
+.calendarHost:global(.fc-theme-standard) :global(th) { border-color: rgba(188,181,218,.13); }
+.calendarHost:global(.fc) :global(.fc-button) {
+  background: #171721;
+  border-color: rgba(188,181,218,.12);
+  color: #e9e5f7;
+  box-shadow: none;
+}
+.calendarHost:global(.fc) :global(.fc-button:hover) {
+  background: #21202e;
+  border-color: rgba(181,166,243,.21);
+  color: #fff;
+}
+.calendarHost:global(.fc) :global(.fc-button-primary:not(:disabled).fc-button-active) {
+  background: #353166;
+  border-color: rgba(165,143,255,.3);
+  color: #fff;
+}
+.calendarHost:global(.fc) :global(.fc-event) { color: #f1eef8; }
+
+/* DR-009 follow-up (owner verdict on #150): the List view passed, but the
+   month grid was squeezed by the side panel (now stacked below the grid —
+   see .layout/.side above) with crammed, clipped event rows, and the phone
+   toolbar title still wrapped into a three-line stack despite the first
+   pass's stacking rule. This layer gives month cells room, renders events
+   as legible chips (config: a fixed month row cap + eventDisplay block), styles
+   the "+more" popover dark, and rebuilds the narrow toolbar as two rows. */
+.calendarHost:global(.fc) :global(.fc-toolbar-title) { white-space: nowrap; }
+
+/* Month view: taller day cells, readable chips, a visible "+more" link. */
+.calendarHost:global(.fc) :global(.fc-daygrid-day-frame) { min-height: 108px; }
+.calendarHost:global(.fc) :global(.fc-daygrid-event) {
+  border-radius: 6px;
+  padding: 1px 5px;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+.calendarHost:global(.fc) :global(.fc-daygrid-event .fc-event-time) { font-weight: 700; opacity: .82; }
+.calendarHost:global(.fc) :global(.fc-daygrid-event .fc-event-title) { font-weight: 600; }
+.calendarHost:global(.fc) :global(.fc-daygrid-more-link) {
+  color: #cdc4ff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+  padding: 0 4px;
+  border-radius: 4px;
+}
+.calendarHost:global(.fc) :global(.fc-daygrid-more-link:hover) { background: rgba(165,143,255,.16); color: #fff; }
+
+/* The "+more" overflow popover is styled in calendar-page.css, not here:
+   FullCalendar portals the popover to <body>, outside this module's host
+   element, so no .calendarHost-scoped rule can ever reach it (DR-009
+   round 3). */
+
+/* Toolbar below 900px: the title chunk takes its own full-width row
+   (centred, never squeezed between the button chunks) and the nav/view
+   chunks share the row beneath it. The structural properties carry
+   !important: the first pass's plain flex-direction rule in this area
+   shipped in the built CSS yet the owner's phone still rendered the
+   single-row layout, so these rules are written to win unconditionally.
+   The compact per-view titleFormat in silk-calendar.tsx keeps the title
+   itself short ("Dec 14 – 20, 2026"). */
+@media (max-width: 900px) {
+  .calendarHost:global(.fc) :global(.fc-header-toolbar) {
+    flex-wrap: wrap !important;
+    row-gap: 8px;
+  }
+  .calendarHost:global(.fc) :global(.fc-header-toolbar > .fc-toolbar-chunk) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .calendarHost:global(.fc) :global(.fc-header-toolbar > .fc-toolbar-chunk:nth-child(2)) {
+    order: -1;
+    flex: 1 0 100%;
+    justify-content: center;
+    margin-left: 0;
+  }
+  .calendarHost:global(.fc) :global(.fc-toolbar-title) {
+    text-align: center;
+    font-size: 17px;
+  }
+}
+
+/* Phone-width month cells are too narrow for time + title: title only.
+   The "+more" link also shrinks so "+5 more" fits a ~45px cell. */
+@media (max-width: 680px) {
+  .calendarHost:global(.fc) :global(.fc-daygrid-event .fc-event-time) { display: none; }
+  .calendarHost:global(.fc) :global(.fc-daygrid-more-link) { font-size: 10px; padding: 0 1px; letter-spacing: -.02em; }
+}
+
+/* DR-009 round 3 (owner verdict on #151): the cap, this phone title-only
+   rule, the toolbar rules and every other .fc rule in this file silently
+   did nothing in production, in every round. Root cause: FullCalendar
+   mounts its root element ON the host div — the host itself gains the
+   .fc classes — so every selector written ".calendarHost :global(.fc) …"
+   (descendant form) matched zero elements. Only the --fc-* variable
+   block ever applied, because it also carried the compound form
+   ".calendarHost:global(.fc)" — which is why the dark theme (variables)
+   worked while every directly-painted rule did not. All .fc selectors
+   in this file are now in the compound form. The two rules below fix
+   the remaining layout fault: in FullCalendar's flex chip, .fc-event-time
+   has overflow:hidden, which drops its automatic minimum size to 0, so
+   the flex row shrank the TIME (clipped mid-token: "5:3", "11:0")
+   instead of the title. The time is now inflexible (and, with the
+   narrow meridiem format, ~40px wide), and the title absorbs the
+   shrink with a clean ellipsis at the chip boundary. */
+.calendarHost:global(.fc) :global(.fc-daygrid-event .fc-event-time) { flex: none; }
+.calendarHost:global(.fc) :global(.fc-daygrid-event .fc-event-title) { overflow: hidden; text-overflow: ellipsis; }
+
+/* DR-009 round 6: SILK's own day popover, opened by clicking a Month
+   day cell's empty space (see openDayPopover in silk-calendar.tsx).
+   It is React-rendered inside the page tree — not portaled by
+   FullCalendar — so plain module classes reach it; the palette and
+   shape mirror the .fc-popover layer in calendar-page.css so the
+   day reads the same whether it was opened from the cell or from
+   the "+more" link. Rows carry the same category colours as the
+   month chips (the DR-009 dark layer values). */
+.dayPopoverBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+}
+
+.dayPopover {
+  position: fixed;
+  width: min(344px, calc(100vw - 16px));
+  max-height: min(430px, calc(100vh - 16px));
+  overflow-y: auto;
+  background: #12121d;
+  border: 1px solid rgba(188, 181, 218, .2);
+  border-radius: 12px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+  color: #f5f3fb;
+}
+
+.dayPopoverHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: rgba(255, 255, 255, .045);
+  padding: 8px 12px;
+  font-size: 14px;
+}
+
+.dayPopoverClose {
+  background: none;
+  border: 0;
+  padding: 0 2px;
+  color: #b7b3c0;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.dayPopoverBody {
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+}
+
+.dayPopoverEvent {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  width: 100%;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #f1eef8;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dayPopoverTime { flex: none; font-weight: 700; }
+
+.dayPopoverTitle { min-width: 0; }
+
+.dayPopoverEmpty {
+  margin: 6px 8px;
+  color: #b7b3c0;
+  font-size: 13px;
+}
+
+.cat-work { background: #303a69; border-color: rgba(117, 140, 255, .36); }
+.cat-school,
+.cat-study { background: #40345f; border-color: rgba(165, 143, 255, .38); }
+.cat-workout { background: #25483b; border-color: rgba(143, 224, 181, .32); }
+.cat-appointment { background: #57402b; border-color: rgba(255, 184, 106, .37); }
+.cat-personal,
+.cat-other { background: #473342; border-color: rgba(214, 138, 168, .3); }
+/* DR-009 round 7: the day popover's game tiers (game-tier.js). */
+.cat-game { background: #404047; border-color: rgba(235, 235, 240, .3); }
+.cat-game-special { background: #71601d; border-color: rgba(255, 206, 84, .55); color: #ffeaa9; }

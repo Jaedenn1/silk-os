@@ -63,7 +63,7 @@ type NeedItem = {
 
 function clock(epoch?: number | null) {
   if (!epoch) return "";
-  return new Date(epoch * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return new Date(epoch * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: "America/Toronto" });
 }
 
 function durationLabel(minutes?: number) {
@@ -86,7 +86,7 @@ function relativeDeadline(epoch: number) {
   if (mins < 60) return `Due in ${mins}m`;
   const hours = Math.floor(mins / 60);
   if (hours < 24) return `Due in ${hours}h`;
-  return `Due ${new Date(epoch * 1000).toLocaleDateString([], { month: "short", day: "numeric" })}`;
+  return `Due ${new Date(epoch * 1000).toLocaleDateString([], { month: "short", day: "numeric", timeZone: "America/Toronto" })}`;
 }
 
 function findTodayTarget() {

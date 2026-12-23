@@ -74,7 +74,7 @@ export default function CalendarNavBridge() {
 
   if (!current) return null;
 
-  const ended = new Date(current.end_at * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const ended = new Date(current.end_at * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: "America/Toronto" });
 
   return (
     <aside className={styles.checkin} role="dialog" aria-live="polite" aria-label="SILK completion check-in">

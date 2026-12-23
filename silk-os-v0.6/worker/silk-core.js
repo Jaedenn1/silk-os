@@ -1,3 +1,7 @@
+import { llmDisabled, LLM_DISABLED_MESSAGE } from "./silk-llm-gate.js";
+import { getCommandStats } from "./silk-commands.js";
+import { getHealthSummary } from "./silk-health.js";
+
 const CLOUDFLARE_MODELS = Object.freeze({
   efficient: {
     provider: "cloudflare",
@@ -347,7 +351,7 @@ const SCHEMA_STATEMENTS = [
     notes TEXT NOT NULL DEFAULT '' CHECK (length(notes) <= 4000), completion_source TEXT, completed_at INTEGER,
     created_at INTEGER NOT NULL DEFAULT (unixepoch()), updated_at INTEGER NOT NULL DEFAULT (unixepoch())
   )`,
-  "CREATE UNIQUE INDEX IF NOT EXISTS idx_daily_items_source ON daily_items(date_key, source_type, source_id) WHERE source_id IS NOT NULL",
+  "CREATE UNIQUE INDEX IF NOT EXISTS idx_daily_items_source ON daily_items(date_key, source_type, source_id)",
   "CREATE INDEX IF NOT EXISTS idx_daily_items_date ON daily_items(date_key, status, scheduled_at, priority DESC)",
   `CREATE TABLE IF NOT EXISTS knowledge_nodes (
     id INTEGER PRIMARY KEY AUTOINCREMENT, node_key TEXT NOT NULL UNIQUE, label TEXT NOT NULL,
@@ -545,6 +549,10 @@ async function routeRequest(request, env, ctx) {
   if (request.method === "PATCH" && path === "/api/microsoft/settings") {
     return updateMicrosoftSettings(request, env);
   }
+  // Google Calendar integration surface (approval-gated writes live here).
+  // Since Milestone 1 (DR-004) this is NOT a source for Today or the morning
+  // brief — the SILK-owned calendar (/api/silk-calendar/*) is the single
+  // calendar source. Kept intact; do not delete or re-wire into Today.
   if (request.method === "GET" && path === "/api/calendar/events") {
     return listCalendarEventsRequest(request, env);
   }
@@ -647,6 +655,7 @@ async function ensureSchema(db) {
   if (schemaReadyByDatabase.has(db)) return schemaReadyByDatabase.get(db);
   const initialization = (async () => {
     await db.batch(SCHEMA_STATEMENTS.map((sql) => db.prepare(sql)));
+    await ensureDailyItemsSourceIndex(db);
     await ensureUsageEventColumns(db);
     await ensureV06Columns(db);
     await ensureV07Columns(db);
@@ -657,6 +666,38 @@ async function ensureSchema(db) {
   } catch (error) {
     schemaReadyByDatabase.delete(db);
     throw error;
+  }
+}
+
+// Root-cause repair (Dec 23, 2026, PR #1 follow-through): the original
+// idx_daily_items_source was a PARTIAL unique index (WHERE source_id IS
+// NOT NULL). SQLite cannot use a partial index as the arbiter for
+// ON CONFLICT(date_key, source_type, source_id), so every daily-items
+// sync insert threw "ON CONFLICT clause does not match any PRIMARY KEY
+// or UNIQUE constraint" — which killed getTodayDashboard and turned
+// /api/bootstrap into a 500. A full unique index keeps identical
+// semantics for real source ids (SQLite treats NULL source_ids as
+// distinct, so manual items never collide) and is a valid arbiter.
+// Existing databases keep the partial index under the same name, so it
+// must be replaced explicitly; CREATE ... IF NOT EXISTS alone is a
+// no-op against it. Never throws: a repair failure is logged, and the
+// sync functions below also guard their own writes.
+async function ensureDailyItemsSourceIndex(db) {
+  try {
+    const row = await db.prepare(
+      "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'idx_daily_items_source'",
+    ).first();
+    const existingSql = String(row?.sql || "");
+    if (existingSql && !/\bWHERE\b/i.test(existingSql)) return;
+    if (existingSql) await db.prepare("DROP INDEX idx_daily_items_source").run();
+    await db.prepare(
+      "CREATE UNIQUE INDEX idx_daily_items_source ON daily_items(date_key, source_type, source_id)",
+    ).run();
+  } catch (error) {
+    console.error("SILK daily_items source index repair failed", {
+      name: error?.name || "Error",
+      message: safeText(error?.message, 240),
+    });
   }
 }
 
@@ -718,28 +759,46 @@ async function ensureUsageEventColumns(db) {
   ).run();
 }
 
+// Ported from ChatGPT PR #1 (Dec 23, 2026) and extended for production:
+// each bootstrap section runs under its own guard so a failure is logged
+// with the section name and surfaces as a named, sanitized 503 — never a
+// bare 500 with the raw database error attached. Production has a 15th
+// section the PR did not know about (health, #165); it is included here.
+async function readBootstrapSections(sections) {
+  return await Promise.all(sections.map(async ([section, read]) => {
+    try {
+      return await read();
+    } catch (error) {
+      console.error("SILK bootstrap section failed", { section, name: error?.name || "Error", message: safeText(error?.message, 240) });
+      // Section labels are fixed by the server; raw DB details never reach the client.
+      throw new HttpError(503, `Private workspace unavailable: ${section} could not load. Please retry.`);
+    }
+  }));
+}
+
 async function getBootstrap(env) {
   const db = env.DB;
-  const [history, memories, study, workouts, projects, settings, usage, google, microsoft, web, ai, today, activity, approvals] = await Promise.all([
-    getHistory(db, 80),
-    getMemories(db),
-    getStudyOverview(db),
-    getWorkoutOverview(db),
-    getProjects(db),
-    getSettings(db),
-    getUsageSummary(db, env),
-    getGoogleStatus(env),
-    getMicrosoftStatus(env),
-    getWebSearchStatus(env),
-    getAIStatus(env),
-    getTodayDashboard(env),
-    getActivity(db, 18),
-    getApprovals(db),
+  const [history, memories, study, workouts, projects, settings, usage, google, microsoft, web, ai, today, activity, approvals, health] = await readBootstrapSections([
+    ["history", () => getHistory(db, 80)],
+    ["memories", () => getMemories(db)],
+    ["study", () => getStudyOverview(db)],
+    ["workouts", () => getWorkoutOverview(db)],
+    ["projects", () => getProjects(db)],
+    ["settings", () => getSettings(db)],
+    ["usage", () => getUsageSummary(db, env)],
+    ["calendar connection", () => getGoogleStatus(env)],
+    ["OneNote connection", () => getMicrosoftStatus(env)],
+    ["web search", () => getWebSearchStatus(env)],
+    ["AI status", () => getAIStatus(env)],
+    ["today", () => getTodayDashboard(env)],
+    ["activity", () => getActivity(db, 18)],
+    ["approvals", () => getApprovals(db)],
+    ["health", () => getHealthSummary(db)],
   ]);
   let weather = { configured: false, status: "unavailable", location: settings.home_city || "" };
   try { weather = await getWeatherSummary(env, settings); }
   catch (error) { weather.error = safeText(error?.message, 240); }
-  return json({ history, memories, study, workouts, projects, settings, usage, google, microsoft, web, ai, today, activity, approvals, weather });
+  return json({ history, memories, study, workouts, projects, settings, usage, google, microsoft, web, ai, today, activity, approvals, weather, health });
 }
 
 async function login(request, env) {
@@ -968,6 +1027,10 @@ function safeModelId(value) {
 }
 
 async function callAI(env, options) {
+  // AI kill switch (Milestone 1, DR-003): every LLM call in the system flows
+  // through callAI, so this single guard disables all of them — chat, study
+  // parsing, calendar parsing, and background memory extraction alike.
+  if (llmDisabled(env)) throw new HttpError(503, LLM_DISABLED_MESSAGE);
   const requestedModel = options.model;
   if (!requestedModel || !requestedModel.provider) {
     throw new HttpError(500, "Silk could not resolve an AI provider and model.");
@@ -2061,6 +2124,67 @@ function buildTodayStats(items = [], week = {}) {
     focusMinutes: Math.max(0, 480 - scheduledMinutes),
   };
 }
+function silkCalendarEventToDailyItem(event, dateKey) {
+  const allDay = Boolean(event?.all_day);
+  const start = allDay ? null : Number(event?.start_at);
+  const end = allDay ? null : Number(event?.end_at);
+  const validStart = Number.isFinite(start) ? start : null;
+  const validEnd = Number.isFinite(end) ? end : null;
+  return {
+    dateKey,
+    title: safeText(event?.title || "Untitled calendar event", 300),
+    sourceId: `silk-calendar:${Number(event?.id)}`,
+    scheduledAt: validStart,
+    durationMinutes: validStart && validEnd
+      ? Math.max(0, Math.min(1440, Math.round((validEnd - validStart) / 60)))
+      : 0,
+    notes: safeText([event?.location, event?.notes].filter(Boolean).join(" — "), 4000),
+  };
+}
+
+async function syncSilkCalendarToDailyItems(db, dateKey) {
+  // Milestone 1 (DR-004): the SILK-owned calendar (table
+  // silk_calendar_events_v2, served by worker/silk-calendar.js) is the single
+  // calendar source for Today and the morning brief. Events are copied into
+  // daily_items as linked items, exactly as the retired Google sync did;
+  // completing a linked item never edits the calendar event.
+  const [year, month, day] = dateKey.split("-").map(Number);
+  const from = Math.floor(startOfZonedDate(year, month, day, DEFAULT_TIME_ZONE).getTime() / 1000);
+  const to = from + 86400;
+  let events = [];
+  try {
+    const result = await db.prepare(
+      `SELECT id, title, start_at, end_at, all_day, location, notes, category
+       FROM silk_calendar_events_v2
+       WHERE start_at < ? AND end_at >= ?
+       ORDER BY start_at ASC, id ASC LIMIT 200`,
+    ).bind(to, from).all();
+    events = result.results || [];
+  } catch (error) {
+    // The calendar module creates its table lazily on first calendar use;
+    // before that there is simply nothing to sync.
+    console.error("SILK calendar-to-today sync failed", { message: safeText(error?.message, 180) });
+    return [];
+  }
+  // The write loop is guarded separately from the read above: a sync
+  // write failure must never take down Today (or bootstrap, which
+  // embeds it). That is exactly how the Dec 23 bootstrap 500 happened.
+  try {
+    for (const event of events) {
+      const item = silkCalendarEventToDailyItem(event, dateKey);
+      await db.prepare(`INSERT INTO daily_items (date_key,title,kind,source_type,source_id,status,scheduled_at,duration_minutes,priority,notes) VALUES (?,?,'event','calendar',?,'todo',?,?,3,?) ON CONFLICT(date_key,source_type,source_id) DO UPDATE SET title=excluded.title,scheduled_at=excluded.scheduled_at,duration_minutes=excluded.duration_minutes,notes=excluded.notes,updated_at=unixepoch()`).bind(item.dateKey, item.title, item.sourceId, item.scheduledAt, item.durationMinutes, item.notes).run();
+    }
+  } catch (error) {
+    console.error("SILK calendar-to-today sync write failed", { message: safeText(error?.message, 180) });
+  }
+  return events;
+}
+
+// DEPRECATED as a source for Today / the morning brief (Milestone 1, DR-004).
+// Google Calendar is no longer read into daily_items; the SILK-owned calendar
+// is the single source (see syncSilkCalendarToDailyItems above). This sync and
+// the /api/calendar/events routes remain only as the Google integration
+// surface (approval-gated writes). Do not re-wire this into Today.
 async function syncCalendarToDailyItems(env, dateKey) {
   const status = await getGoogleStatus(env); if (!status.connected) return [];
   const [year, month, day] = dateKey.split("-").map(Number); const from = startOfZonedDate(year, month, day, DEFAULT_TIME_ZONE); const to = new Date(from.getTime() + 86400000);
@@ -2074,12 +2198,19 @@ async function syncCalendarToDailyItems(env, dateKey) {
   } catch (error) { console.error("Calendar-to-today sync failed", { message: safeText(error?.message,180) }); return []; }
 }
 async function syncProjectTasksToDailyItems(db, dateKey) {
-  const [start,end] = utcRangeForDateKey(dateKey);
-  const rows = await db.prepare(`SELECT t.id,t.title,t.notes,t.status,t.due_at,p.priority,p.name AS project_name FROM project_tasks t JOIN projects p ON p.id=t.project_id WHERE p.status='active' AND t.status!='done' AND ((t.due_at>=? AND t.due_at<?) OR t.status='doing') ORDER BY p.priority DESC,t.due_at,t.id LIMIT 30`).bind(start,end).all();
-  for (const task of rows.results || []) await db.prepare(`INSERT INTO daily_items (date_key,title,kind,source_type,source_id,status,scheduled_at,duration_minutes,priority,notes) VALUES (?,?,'task','project',?,?,?,30,?,?) ON CONFLICT(date_key,source_type,source_id) DO UPDATE SET title=excluded.title,priority=excluded.priority,notes=excluded.notes,status=CASE WHEN daily_items.status IN ('done','skipped') THEN daily_items.status ELSE excluded.status END,updated_at=unixepoch()`).bind(dateKey,safeText(task.title,300),String(task.id),task.status==='doing'?'doing':'todo',task.due_at||null,Number(task.priority||3),safeText(`${task.project_name}${task.notes?` — ${task.notes}`:""}`,4000)).run();
+  // Guarded like the calendar sync: a project-task sync failure logs and
+  // degrades to no synced tasks instead of failing Today / bootstrap.
+  try {
+    const [start,end] = utcRangeForDateKey(dateKey);
+    const rows = await db.prepare(`SELECT t.id,t.title,t.notes,t.status,t.due_at,p.priority,p.name AS project_name FROM project_tasks t JOIN projects p ON p.id=t.project_id WHERE p.status='active' AND t.status!='done' AND ((t.due_at>=? AND t.due_at<?) OR t.status='doing') ORDER BY p.priority DESC,t.due_at,t.id LIMIT 30`).bind(start,end).all();
+    for (const task of rows.results || []) await db.prepare(`INSERT INTO daily_items (date_key,title,kind,source_type,source_id,status,scheduled_at,duration_minutes,priority,notes) VALUES (?,?,'task','project',?,?,?,30,?,?) ON CONFLICT(date_key,source_type,source_id) DO UPDATE SET title=excluded.title,priority=excluded.priority,notes=excluded.notes,status=CASE WHEN daily_items.status IN ('done','skipped') THEN daily_items.status ELSE excluded.status END,updated_at=unixepoch()`).bind(dateKey,safeText(task.title,300),String(task.id),task.status==='doing'?'doing':'todo',task.due_at||null,Number(task.priority||3),safeText(`${task.project_name}${task.notes?` — ${task.notes}`:""}`,4000)).run();
+  } catch (error) {
+    console.error("SILK project-task-to-today sync failed", { message: safeText(error?.message, 180) });
+    return [];
+  }
 }
 async function getTodayDashboard(env, dateValue = null) {
-  const dateKey = normalizeDateKey(dateValue); await Promise.all([syncCalendarToDailyItems(env,dateKey), syncProjectTasksToDailyItems(env.DB,dateKey)]);
+  const dateKey = normalizeDateKey(dateValue); await Promise.all([syncSilkCalendarToDailyItems(env.DB,dateKey), syncProjectTasksToDailyItems(env.DB,dateKey)]);
   const items = (await env.DB.prepare(`SELECT id,date_key,title,kind,source_type,source_id,status,scheduled_at,duration_minutes,priority,notes,completion_source,completed_at,created_at,updated_at FROM daily_items WHERE date_key=? ORDER BY status='done',scheduled_at IS NULL,scheduled_at,priority DESC,id`).bind(dateKey).all()).results || [];
   const weekStart = new Date(`${dateKey}T12:00:00Z`); weekStart.setUTCDate(weekStart.getUTCDate()-((weekStart.getUTCDay()+6)%7)); const weekStartKey=weekStart.toISOString().slice(0,10); const weekEnd=new Date(weekStart); weekEnd.setUTCDate(weekEnd.getUTCDate()+7); const weekEndKey=weekEnd.toISOString().slice(0,10);
   const week = await env.DB.prepare(`SELECT COUNT(*) AS total,COALESCE(SUM(CASE WHEN status='done' THEN 1 ELSE 0 END),0) AS completed FROM daily_items WHERE date_key>=? AND date_key<? AND status!='skipped'`).bind(weekStartKey,weekEndKey).first();
@@ -3278,7 +3409,7 @@ async function getMorningBrief(env) {
     owner_name: settings.owner_name,
     date: today.date,
     weather,
-    calendar: { connected: (await getGoogleStatus(env)).connected, events, count: events.length },
+    calendar: { source: "silk-calendar", connected: true, events, count: events.length },
     today: { ...today, items: unfinished },
     latest_study: study,
     active_projects: projects.filter((project) => project.status === "active").slice(0, 5),
@@ -4163,6 +4294,9 @@ async function getUsageSummary(db, env = {}) {
     openai_limit_percent: limit > 0 ? roundNumber(Math.min(100, openaiSpend / limit * 100), 2) : 0,
     average_latency_ms: Math.round(Number(totals?.average_latency_ms || 0)),
     requests: Number(totals?.requests || 0),
+    // DR-003 "AI calls avoided" counter (Milestone 1): deterministic command
+    // registry executions, from the command execution log.
+    commands: await getCommandStats(db),
     providers,
     daily,
     free_daily_neurons: 10000,
@@ -8895,7 +9029,11 @@ export {
   parseCookies,
   parseWorkoutSetCommand,
   buildTodayStats,
+  readBootstrapSections,
   calendarEventToDailyItem,
+  silkCalendarEventToDailyItem,
+  syncSilkCalendarToDailyItems,
+  getMorningBrief,
   focusKnowledgeGraph,
   projectTaskStatusForDailyStatus,
   shouldStoreMemoryCandidate,

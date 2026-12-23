@@ -62,6 +62,12 @@ export const workoutSessions = sqliteTable("workout_sessions", {
   startedAt: integer("started_at").notNull().default(unixepoch),
   endedAt: integer("ended_at"),
   notes: text("notes"),
+  // Apple Health enrichment (Dec 20, 2026): provenance + recorded stats
+  // for imported sessions, added at runtime by worker/silk-health.js.
+  source: text("source"),
+  hrAverageBpm: real("hr_average_bpm"),
+  hrMaxBpm: real("hr_max_bpm"),
+  energyKcal: real("energy_kcal"),
 });
 
 export const exerciseSets = sqliteTable(
@@ -137,6 +143,95 @@ export const studyTopics = sqliteTable(
     check("study_topic_score_check", sql`${table.score} is null or (${table.score} >= 0 and ${table.score} <= 100)`),
     index("idx_study_topics_session").on(table.sessionId, table.id),
   ],
+);
+
+// Note Capture (ported from HOLO Glass study_notes, Dec 20, 2026): one
+// capture per photographed page of notes — photo, transcription, the
+// unit's learning outcomes with per-outcome coverage, and quiz items.
+// The worker module (worker/silk-notes.js) creates these tables at
+// runtime with CREATE TABLE IF NOT EXISTS; this is the schema record.
+export const noteCaptures = sqliteTable(
+  "note_captures",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    course: text("course").notNull().default("BIO101"),
+    unitKey: text("unit_key").notNull().default("bio101-1.1"),
+    title: text("title").notNull().default(""),
+    photoData: text("photo_data"),
+    photoName: text("photo_name").notNull().default(""),
+    transcription: text("transcription").notNull().default(""),
+    outcomesJson: text("outcomes_json").notNull().default("[]"),
+    createdAt: integer("created_at").notNull().default(unixepoch),
+    updatedAt: integer("updated_at").notNull().default(unixepoch),
+  },
+  (table) => [index("idx_note_captures_unit").on(table.unitKey, table.id)],
+);
+
+export const noteCaptureQuizItems = sqliteTable(
+  "note_capture_quiz_items",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    captureId: integer("capture_id")
+      .notNull()
+      .references(() => noteCaptures.id, { onDelete: "cascade" }),
+    question: text("question").notNull(),
+    answer: text("answer").notNull().default(""),
+    position: integer("position").notNull().default(0),
+    createdAt: integer("created_at").notNull().default(unixepoch),
+  },
+  (table) => [
+    index("idx_note_capture_quiz_capture").on(table.captureId, table.position, table.id),
+  ],
+);
+
+// Apple Health (Dec 20, 2026): the owner's iPhone measurements, imported
+// deterministically by EV through worker/silk-health.js (no LLM in the
+// path, DR-001). The worker module creates these tables at runtime with
+// CREATE TABLE IF NOT EXISTS; this is the schema record. `partial` marks
+// edge days whose HealthKit sync was incomplete — displays must not
+// treat them as full days.
+export const healthDaily = sqliteTable("health_daily", {
+  date: text("date").primaryKey(),
+  stepCount: real("step_count"),
+  distanceWalkingRunningMeters: real("distance_walking_running_meters"),
+  activeEnergyBurnedKcal: real("active_energy_burned_kcal"),
+  basalEnergyBurnedKcal: real("basal_energy_burned_kcal"),
+  restingHrAverageBpm: real("resting_hr_average_bpm"),
+  hrAverageBpm: real("hr_average_bpm"),
+  hrMaxBpm: real("hr_max_bpm"),
+  heartRateMin: real("heart_rate_min"),
+  heartRateVariabilityMs: real("heart_rate_variability_ms"),
+  oxygenSaturationAverage: real("oxygen_saturation_average"),
+  respiratoryRateAverage: real("respiratory_rate_average"),
+  flightsClimbed: real("flights_climbed"),
+  appleExerciseTimeSum: real("apple_exercise_time_sum"),
+  appleStandTimeSum: real("apple_stand_time_sum"),
+  vo2Max: real("vo2_max"),
+  walkingSpeedAverage: real("walking_speed_average"),
+  walkingHeartRateAverageAverage: real("walking_heart_rate_average_average"),
+  partial: integer("partial").notNull().default(0),
+  importedAt: integer("imported_at").notNull().default(unixepoch),
+});
+
+export const healthSleep = sqliteTable(
+  "health_sleep",
+  {
+    sourceId: text("source_id").primaryKey(),
+    startTs: integer("start_ts").notNull(),
+    endTs: integer("end_ts").notNull(),
+    timezone: text("timezone").notNull().default("America/Toronto"),
+    awakeSec: real("awake_sec"),
+    coreSec: real("core_sec"),
+    deepSec: real("deep_sec"),
+    remSec: real("rem_sec"),
+    asleepUnspecifiedSec: real("asleep_unspecified_sec"),
+    inBedSec: real("in_bed_sec"),
+    efficiency: real("efficiency"),
+    awakenings: real("awakenings"),
+    qualityScore: real("quality_score"),
+    importedAt: integer("imported_at").notNull().default(unixepoch),
+  },
+  (table) => [index("idx_health_sleep_end").on(table.endTs)],
 );
 
 export const usageEvents = sqliteTable(
@@ -326,9 +421,11 @@ export const dailyItems = sqliteTable(
     check("daily_items_duration_check", sql`${table.durationMinutes} between 0 and 1440`),
     check("daily_items_priority_check", sql`${table.priority} between 1 and 5`),
     check("daily_items_notes_length_check", sql`length(${table.notes}) <= 4000`),
+    // Full (non-partial) unique index: SQLite cannot use a partial index
+    // as an ON CONFLICT arbiter, and the daily-items syncs upsert on
+    // exactly these columns (Dec 23, 2026 bootstrap-500 root cause).
     uniqueIndex("idx_daily_items_source")
-      .on(table.dateKey, table.sourceType, table.sourceId)
-      .where(sql`${table.sourceId} is not null`),
+      .on(table.dateKey, table.sourceType, table.sourceId),
     index("idx_daily_items_date").on(table.dateKey, table.status, table.scheduledAt, table.priority),
   ],
 );

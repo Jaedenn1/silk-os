@@ -11,6 +11,69 @@ body {
   -webkit-overflow-scrolling: touch;
 }
 
+/* DR-009 round 3: FullCalendar renders its "+more" popover on <body>,
+   outside the calendar host element, so the CSS module's scoped rules
+   can never reach it. This stylesheet is global but loads only on the
+   /calendar page, so the popover is styled here, in SILK's palette
+   instead of FullCalendar's white. */
+.fc-popover {
+  /* !important on the backgrounds: FullCalendar's own theme rule
+     (.fc-theme-standard .fc-popover) outranks a lone class selector and
+     sets background: var(--fc-page-bg-color) — a variable that is only
+     defined inside the calendar root, so on the body-portaled popover
+     it computes to transparent. */
+  background: #12121d !important;
+  border: 1px solid rgba(188, 181, 218, .2);
+  border-radius: 12px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+  color: #f5f3fb;
+  z-index: 60;
+}
+.fc-popover-header {
+  background: rgba(255, 255, 255, .045) !important;
+  color: #f5f3fb;
+  border-radius: 12px 12px 0 0;
+  padding: 6px 9px;
+  font-weight: 700;
+}
+.fc-popover-body { padding: 6px; }
+.fc-popover-close { color: #b7b3c0; opacity: 1; }
+.fc-popover .fc-event { color: #f1eef8; }
+.fc-popover .fc-daygrid-event .fc-event-time { flex: none; }
+/* DR-009 round 7: game tiers inside FullCalendar's own "+more"
+   popover — it is portaled to <body>, so the module's host-scoped
+   rules cannot reach it (the round-3 lesson); the grey/gold live
+   here with the rest of the popover's styling. */
+.fc-popover .silk-event-game { background: #404047; border-color: rgba(235, 235, 240, .3); }
+.fc-popover .silk-event-game-special { background: #71601d; border-color: rgba(255, 206, 84, .55); color: #ffeaa9; }
+.fc-popover .silk-event-game-special .fc-event-main { color: #ffeaa9; }
+
+/* DR-009 round 8 (owner direction on #162, Dec 19 2026): pickup
+   weeks carry no event bar anywhere in the calendar — their only
+   trace is a green vertical line on the outside (left) edge of the
+   Month grid, spanning the pickup week's row, no words. The
+   calendar component tags the week's Monday cell (the grid is
+   Monday-first, so that cell is the row's left edge) with
+   .silk-pickup-week-start, keyed to the pickup-week marker rows in
+   the feed; the line is an overlay on that cell's left edge,
+   outside the cell's content area, running the row's full height.
+   The colour is a Basil-family green, brightened so it reads
+   clearly on SILK's dark skin. This rule lives here, not in the
+   CSS module, because the component applies the class to
+   FullCalendar's own DOM nodes by name. */
+.fc .fc-daygrid-day.silk-pickup-week-start { position: relative; }
+.fc .fc-daygrid-day.silk-pickup-week-start::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 4px;
+  background: #3fb950;
+  z-index: 4;
+  pointer-events: none;
+}
+
 body:has([class*="modalBackdrop"]) [class*="notice"] {
   position: fixed;
   top: 16px;
