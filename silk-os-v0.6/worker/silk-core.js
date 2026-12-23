@@ -718,24 +718,37 @@ async function ensureUsageEventColumns(db) {
   ).run();
 }
 
+async function readBootstrapSections(sections) {
+  return await Promise.all(sections.map(async ([section, read]) => {
+    try {
+      return await read();
+    } catch (error) {
+      console.error("SILK bootstrap section failed", { section, name: error?.name || "Error", message: safeText(error?.message, 240) });
+      // Section labels are fixed by the server; raw DB details never reach the client.
+      throw new HttpError(503, `Private workspace unavailable: ${section} could not load. Please retry.`);
+    }
+  }));
+}
+
 async function getBootstrap(env) {
   const db = env.DB;
-  const [history, memories, study, workouts, projects, settings, usage, google, microsoft, web, ai, today, activity, approvals] = await Promise.all([
-    getHistory(db, 80),
-    getMemories(db),
-    getStudyOverview(db),
-    getWorkoutOverview(db),
-    getProjects(db),
-    getSettings(db),
-    getUsageSummary(db, env),
-    getGoogleStatus(env),
-    getMicrosoftStatus(env),
-    getWebSearchStatus(env),
-    getAIStatus(env),
-    getTodayDashboard(env),
-    getActivity(db, 18),
-    getApprovals(db),
-  ]);
+  const sections = [
+    ["history", () => getHistory(db, 80)],
+    ["memories", () => getMemories(db)],
+    ["study", () => getStudyOverview(db)],
+    ["workouts", () => getWorkoutOverview(db)],
+    ["projects", () => getProjects(db)],
+    ["settings", () => getSettings(db)],
+    ["usage", () => getUsageSummary(db, env)],
+    ["calendar connection", () => getGoogleStatus(env)],
+    ["OneNote connection", () => getMicrosoftStatus(env)],
+    ["web search", () => getWebSearchStatus(env)],
+    ["AI status", () => getAIStatus(env)],
+    ["today", () => getTodayDashboard(env)],
+    ["activity", () => getActivity(db, 18)],
+    ["approvals", () => getApprovals(db)],
+  ];
+  const [history, memories, study, workouts, projects, settings, usage, google, microsoft, web, ai, today, activity, approvals] = await readBootstrapSections(sections);
   let weather = { configured: false, status: "unavailable", location: settings.home_city || "" };
   try { weather = await getWeatherSummary(env, settings); }
   catch (error) { weather.error = safeText(error?.message, 240); }
@@ -8872,6 +8885,7 @@ const APP_JS = String.raw`
 `;
 
 export {
+  readBootstrapSections,
   APP_CSS,
   APP_HTML,
   APP_JS,

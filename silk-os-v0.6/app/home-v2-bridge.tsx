@@ -181,13 +181,13 @@ export default function HomeV2Bridge() {
     const workspace = document.querySelector<HTMLElement>(".workspace-scroll");
     const title = document.querySelector<HTMLElement>(".topbar-title h1")?.textContent?.trim();
     setTarget(workspace);
-    setActive(Boolean(workspace && title === "Overview"));
+    setActive(Boolean(workspace && title === "Overview" && workspace.closest(".silk-shell")?.getAttribute("data-workspace-state") !== "unavailable"));
   }, []);
 
   useEffect(() => {
     const initial = window.setTimeout(syncShell, 0);
     const observer = new MutationObserver(syncShell);
-    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["data-workspace-state"] });
     return () => {
       window.clearTimeout(initial);
       observer.disconnect();

@@ -174,6 +174,14 @@ export default function SilkCalendar() {
   const [saveError, setSaveError] = useState("");
   const [pending, setPending] = useState<SilkCalendarEvent[]>([]);
   const [saving, setSaving] = useState(false);
+  const [deviceZone,setDeviceZone]=useState("");
+  const [profileZone,setProfileZone]=useState("");
+  useEffect(()=>{
+    let active=true;
+    const timer=window.setTimeout(()=>setDeviceZone(Intl.DateTimeFormat().resolvedOptions().timeZone||"local device"),0);
+    void api<{settings:{time_zone?:string}}>("/api/settings").then(result=>{if(active)setProfileZone(result.settings?.time_zone||"");}).catch(()=>{/* Show the verified device zone even if settings fail. */});
+    return()=>{active=false;window.clearTimeout(timer);};
+  },[]);
 
   const openEditor = useCallback((draft: Draft) => {
     setSaveError("");
@@ -240,6 +248,7 @@ export default function SilkCalendar() {
           selectMirror: true,
           dayMaxEvents: true,
           firstDay: 1,
+          timeZone: "local",
           headerToolbar: {
             left: "prev,next today",
             center: "title",
@@ -247,8 +256,8 @@ export default function SilkCalendar() {
           },
           buttonText: { today: "Today", month: "Month", week: "Week", day: "Day", list: "List" },
           eventTimeFormat: { hour: "numeric", minute: "2-digit", meridiem: "short" },
-          slotMinTime: "05:00:00",
-          slotMaxTime: "25:00:00",
+          slotMinTime: "00:00:00",
+          slotMaxTime: "24:00:00",
           events: async (info: { startStr: string; endStr: string }, success: (events: unknown[]) => void, failure: (error: Error) => void) => {
             try {
               const query = new URLSearchParams({ from: info.startStr, to: info.endStr });
@@ -375,6 +384,7 @@ export default function SilkCalendar() {
           <div>
             <span className={styles.eyebrow}>SILK OS / PRIVATE CALENDAR</span>
             <h1>SILK Calendar</h1>
+            {deviceZone&&<p style={{fontSize:13,color:"#b3afbf",margin:"6px 0 0"}}>Calendar time zone: {deviceZone}</p>}
           </div>
         </div>
         <div className={styles.actions}>
@@ -383,6 +393,7 @@ export default function SilkCalendar() {
         </div>
       </header>
 
+      {profileZone&&deviceZone&&profileZone!==deviceZone?<div className={styles.notice} role="status">Calendar is displaying device time ({deviceZone}), while SILK is configured for {profileZone}. Times and dates may differ from Overview; verify the time zone before editing or adding events.</div>:null}
       {notice ? <div className={styles.notice}>{notice}</div> : null}
 
       <div className={styles.layout}>
@@ -455,11 +466,11 @@ export default function SilkCalendar() {
                 <input autoFocus value={editor.title} onChange={(event) => setEditor({ ...editor, title: event.target.value })} placeholder="ER shift, Full Body A, Anatomy review…" />
               </label>
               <label className={styles.field}>
-                Start
+                Start {deviceZone?`(${deviceZone})`:""}
                 <input type="datetime-local" value={editor.start} onChange={(event) => setEditor({ ...editor, start: event.target.value })} />
               </label>
               <label className={styles.field}>
-                End
+                End {deviceZone?`(${deviceZone})`:""}
                 <input type="datetime-local" value={editor.end} onChange={(event) => setEditor({ ...editor, end: event.target.value })} />
               </label>
               <label className={styles.field}>
